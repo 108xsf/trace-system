@@ -1,0 +1,23 @@
+{
+  "name": "trace-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "农产品溯源系统 - 本地版后端",
+  "main": "src/app.js",
+  "scripts": {
+    "start": "node src/app.js",
+    "dev": "node --watch src/app.js",
+    "init-db": "node sql/init.js",
+    "seed": "node sql/seed.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.0.2",
+    "mysql2": "^3.15.3",
+    "qrcode": "^1.5.4"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "pages": [
+    { "path": "pages/login/login", "style": { "navigationBarTitleText": "登录" } },
+    { "path": "pages/trace/index", "style": { "navigationBarTitleText": "溯源查询" } },
+    { "path": "pages/farmer/list", "style": { "navigationBarTitleText": "我的产品" } },
+    { "path": "pages/farmer/edit", "style": { "navigationBarTitleText": "产品与节点" } },
+    { "path": "pages/farmer/qrcode", "style": { "navigationBarTitleText": "溯源二维码" } },
+    { "path": "pages/auditor/list", "style": { "navigationBarTitleText": "待审产品" } },
+    { "path": "pages/auditor/detail", "style": { "navigationBarTitleText": "审核" } },
+    { "path": "pages/trace/result", "style": { "navigationBarTitleText": "溯源档案" } }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "农产品溯源",
+    "navigationBarBackgroundColor": "#FFFFFF",
+    "backgroundColor": "#F5F7FA"
+  }
+}
