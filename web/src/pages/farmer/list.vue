@@ -12,7 +12,10 @@
 
     <view class="toolbar">
       <text class="section">我的产品</text>
-      <button class="btn small" @click="goNew">+ 新建产品</button>
+      <view class="tb-right">
+        <text class="tb-link" @click="goOrders">订单发货</text>
+        <button class="btn small" @click="goNew">+ 新建产品</button>
+      </view>
     </view>
 
     <view v-if="!loading && !list.length" class="empty">
@@ -71,6 +74,10 @@ onShow(async () => {
   }
 });
 
+function goOrders() {
+  uni.navigateTo({ url: '/pages/farmer/orders' });
+}
+
 function goNew() {
   uni.navigateTo({ url: '/pages/farmer/edit' });
 }
@@ -98,6 +105,8 @@ function logout() {
 .logout { font-size: 26rpx; color: #e0e9f0; }
 .toolbar { display: flex; align-items: center; justify-content: space-between; padding: 28rpx 32rpx 8rpx; }
 .section { font-size: 30rpx; font-weight: bold; color: #18263a; }
+.tb-right { display: flex; align-items: center; gap: 24rpx; }
+.tb-link { font-size: 25rpx; color: #2f7d5d; }
 .empty { text-align: center; padding: 100rpx 0; }
 .item { margin: 16rpx 24rpx; }
 .pname { font-size: 32rpx; font-weight: bold; color: #18263a; }

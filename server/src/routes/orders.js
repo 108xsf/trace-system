@@ -69,8 +69,11 @@ router.post('/', auth, role('buyer'), async (req, res) => {
 // 我的订单
 router.get('/', auth, async (req, res) => {
   const { status } = req.query;
-  let sql = `SELECT o.*, l.company, l.express_no, l.status AS logistics_status
-             FROM orders o LEFT JOIN logistics l ON l.order_id = o.id
+  let sql = `SELECT o.*, p.trace_code, l.company, l.express_no, l.status AS logistics_status,
+                    EXISTS(SELECT 1 FROM comments c WHERE c.order_id = o.id) AS commented
+             FROM orders o
+             JOIN products p ON p.id = o.product_id
+             LEFT JOIN logistics l ON l.order_id = o.id
              WHERE o.buyer_id = ?`;
   const args = [req.user.id];
   if (status) {
@@ -152,11 +155,31 @@ router.post('/:id/cancel', auth, role('buyer'), async (req, res) => {
   }
 });
 
+// 农户：自己商品产生的订单（用于发货）
+router.get('/farmer/mine', auth, role('farmer'), async (req, res) => {
+  const { status } = req.query;
+  let sql = `SELECT o.*, p.trace_code, u.real_name AS buyer_name, l.company, l.express_no
+             FROM orders o
+             JOIN products p ON p.id = o.product_id
+             JOIN users u ON u.id = o.buyer_id
+             LEFT JOIN logistics l ON l.order_id = o.id
+             WHERE p.farmer_id = ?`;
+  const args = [req.user.id];
+  if (status) {
+    sql += ' AND o.status = ?';
+    args.push(status);
+  }
+  sql += ' ORDER BY o.id DESC';
+  const [rows] = await pool.query(sql, args);
+  ok(res, rows);
+});
+
 // 管理端：全部订单
 router.get('/admin/all', auth, role('admin', 'auditor'), async (req, res) => {
   const [rows] = await pool.query(
-    `SELECT o.*, u.real_name AS buyer_name, l.company, l.express_no
+    `SELECT o.*, p.trace_code, u.real_name AS buyer_name, l.company, l.express_no
      FROM orders o
+     JOIN products p ON p.id = o.product_id
      JOIN users u ON u.id = o.buyer_id
      LEFT JOIN logistics l ON l.order_id = o.id
      ORDER BY o.id DESC`
@@ -164,14 +187,21 @@ router.get('/admin/all', auth, role('admin', 'auditor'), async (req, res) => {
   ok(res, rows);
 });
 
-// 管理端：发货（写物流）
-router.post('/:id/ship', auth, role('admin'), async (req, res) => {
+// 发货：农户给自己的商品发货，管理员也可代发
+router.post('/:id/ship', auth, role('admin', 'farmer'), async (req, res) => {
   const { company, expressNo } = req.body || {};
   if (!company || !expressNo) return bad(res, 400, '请填写承运商与运单号');
 
-  const [rows] = await pool.query('SELECT * FROM orders WHERE id = ?', [req.params.id]);
+  const [rows] = await pool.query(
+    `SELECT o.*, p.farmer_id FROM orders o
+     JOIN products p ON p.id = o.product_id WHERE o.id = ?`,
+    [req.params.id]
+  );
   const o = rows[0];
   if (!o) return bad(res, 404, '订单不存在');
+  if (req.user.role === 'farmer' && o.farmer_id !== req.user.id) {
+    return bad(res, 403, '只能给自家商品的订单发货');
+  }
   if (o.status !== 'paid') return bad(res, 400, '只有已支付订单可以发货');
 
   await pool.query("UPDATE orders SET status='shipped' WHERE id=?", [o.id]);
@@ -180,6 +210,11 @@ router.post('/:id/ship', auth, role('admin'), async (req, res) => {
      VALUES (?, ?, ?, '已揽收')
      ON DUPLICATE KEY UPDATE company=VALUES(company), express_no=VALUES(express_no), status='已揽收'`,
     [o.id, company, expressNo]
+  );
+  await pool.query(
+    `INSERT INTO messages (from_id, to_id, type, product_id, content)
+     VALUES (?, ?, 'system', ?, ?)`,
+    [req.user.id, o.buyer_id, o.product_id, `您的订单 ${o.order_no} 已发货：${company} ${expressNo}`]
   );
   ok(res, { id: o.id, status: 'shipped', company, expressNo });
 });

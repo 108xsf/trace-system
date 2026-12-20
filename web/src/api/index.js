@@ -80,6 +80,16 @@ export const payOrder = (id) => request({ url: `/api/orders/${id}/pay`, method: 
 export const confirmOrder = (id) => request({ url: `/api/orders/${id}/confirm`, method: 'POST' });
 export const cancelOrder = (id) => request({ url: `/api/orders/${id}/cancel`, method: 'POST' });
 
+// 农户订单（发货用）
+export const farmerOrders = (status) =>
+  request({ url: '/api/orders/farmer/mine' + (status ? `?status=${status}` : '') });
+
+// 评论
+export const getComments = (productId) =>
+  request({ url: `/api/comments?productId=${productId}`, auth: false });
+export const createComment = (data) =>
+  request({ url: '/api/comments', method: 'POST', data });
+
 // ---------- 资讯 ----------
 export const getArticles = () => request({ url: '/api/articles', auth: false });
 export const getArticle = (id) => request({ url: `/api/articles/${id}`, auth: false });

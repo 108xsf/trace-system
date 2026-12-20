@@ -14,6 +14,7 @@
     { "path": "pages/farmer/list", "style": { "navigationBarTitleText": "我的产品" } },
     { "path": "pages/farmer/edit", "style": { "navigationBarTitleText": "产品与节点" } },
     { "path": "pages/farmer/qrcode", "style": { "navigationBarTitleText": "溯源二维码" } },
+    { "path": "pages/farmer/orders", "style": { "navigationBarTitleText": "订单发货" } },
     { "path": "pages/auditor/list", "style": { "navigationBarTitleText": "待审产品" } },
     { "path": "pages/auditor/detail", "style": { "navigationBarTitleText": "审核" } },
     { "path": "pages/admin/index", "style": { "navigationBarTitleText": "后台管理" } },

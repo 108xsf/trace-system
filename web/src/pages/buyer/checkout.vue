@@ -64,7 +64,10 @@ const total = computed(() =>
 
 onLoad(async (opt) => {
   const user = uni.getStorageSync('user') || {};
-  form.contact = user.realName || '';
+  const saved = uni.getStorageSync('last_address') || {};
+  form.contact = saved.contact || user.realName || '';
+  form.phone = saved.phone || user.phone || '';
+  form.address = saved.address || '';
 
   if (opt.from === 'cart') {
     const cart = await getCart();
@@ -104,8 +107,13 @@ async function submit() {
       address: form.address.trim(),
       remark: form.remark.trim(),
     });
-    uni.showToast({ title: '下单成功', icon: 'success' });
-    setTimeout(() => uni.reLaunch({ url: '/pages/buyer/orders' }), 600);
+    uni.setStorageSync('last_address', {
+      contact: form.contact.trim(),
+      phone: form.phone.trim(),
+      address: form.address.trim(),
+    });
+    uni.showToast({ title: '下单成功，请完成支付', icon: 'none' });
+    setTimeout(() => uni.reLaunch({ url: '/pages/buyer/orders?tab=unpaid' }), 700);
   } finally {
     submitting.value = false;
   }

@@ -89,6 +89,26 @@ const ARTICLES = [
       console.log('已存在资讯数据，跳过');
     }
 
+    // 演示评论（绑定已完成订单，若无则用空订单号）
+    const [cc] = await pool.query('SELECT COUNT(*) AS c FROM comments');
+    if (Number(cc[0].c) === 0) {
+      const [b] = await pool.query("SELECT id FROM users WHERE username='buyer1'");
+      const [p1] = await pool.query('SELECT id FROM products ORDER BY id LIMIT 3');
+      const demoComments = [
+        [5, '菜很新鲜，扫了码能看到种植和施肥记录，比超市那种只有产地的标签放心多了。'],
+        [4, '物流有点慢，但溯源码是真的能查到采摘时间，这点挺好。'],
+        [5, '给家里老人买的，包装上印了溯源码，姑娘一扫码就能看到过程。'],
+      ];
+      for (let i = 0; i < demoComments.length && i < p1.length; i++) {
+        await pool.query(
+          'INSERT INTO comments (product_id, buyer_id, order_id, rating, content) VALUES (?, ?, NULL, ?, ?)',
+          [p1[i].id, b[0].id, demoComments[i][0], demoComments[i][1]]
+        );
+      }
+      console.log('演示评论已写入');
+    } else {
+      console.log('已存在评论数据，跳过');
+    }
     console.log('\n✅ 演示数据初始化完成');
   } catch (e) {
     console.error('❌ 失败：', e.message);

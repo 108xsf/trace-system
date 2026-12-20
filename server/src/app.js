@@ -21,6 +21,7 @@ app.use('/api/trace', require('./routes/trace'));
 app.use('/api/cart', require('./routes/cart'));
 app.use('/api/orders', require('./routes/orders'));
 app.use('/api/articles', require('./routes/articles'));
+app.use('/api/comments', require('./routes/comments'));
 app.use('/api/admin', require('./routes/admin'));
 
 app.get('/api/health', async (req, res) => {
