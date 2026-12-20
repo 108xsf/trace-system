@@ -10,7 +10,7 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// 本地图片：节点照片直接存在 server/uploads 下
+// 本地图片：节点照片、商品实物图、资讯封面
 app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
 
 app.use('/api/auth', require('./routes/auth'));
@@ -18,23 +18,24 @@ app.use('/api/products', require('./routes/products'));
 app.use('/api/nodes', require('./routes/nodes'));
 app.use('/api/messages', require('./routes/messages'));
 app.use('/api/trace', require('./routes/trace'));
+app.use('/api/cart', require('./routes/cart'));
+app.use('/api/orders', require('./routes/orders'));
+app.use('/api/articles', require('./routes/articles'));
+app.use('/api/admin', require('./routes/admin'));
 
 app.get('/api/health', async (req, res) => {
-  res.json({ code: 0, data: { ok: true, node: process.version, time: new Date().toISOString() } });
+  res.json({ code: 0, data: { ok: true, version: 'V2', node: process.version } });
 });
 
-// 404
 app.use((req, res) => res.status(404).json({ code: 404, msg: '接口不存在' }));
 
-// 统一错误处理（Express 5 会自动捕获 async 抛错）
 app.use((err, req, res, next) => {
   console.error('[error]', err.message);
   res.status(err.status || 500).json({ code: err.status || 500, msg: err.message || '服务器错误' });
 });
 
 const PORT = Number(process.env.PORT) || 3000;
-// 监听 0.0.0.0，手机才能通过局域网 IP 访问
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`✅ 后端已启动：http://127.0.0.1:${PORT}`);
+  console.log(`✅ 后端 V2 已启动：http://127.0.0.1:${PORT}`);
   console.log(`   局域网访问：http://<本机IP>:${PORT}`);
 });

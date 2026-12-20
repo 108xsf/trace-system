@@ -1,36 +1,13 @@
 // 溯源节点：新增（含照片）、查询、删除
 const router = require('express').Router();
-const multer = require('multer');
-const path = require('path');
-const fs = require('fs');
 const pool = require('../db');
 const { auth, role } = require('../auth');
-
-const UPLOAD_DIR = path.join(__dirname, '..', '..', 'uploads');
-if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, UPLOAD_DIR),
-  filename: (req, file, cb) => {
-    const ext = (path.extname(file.originalname) || '.jpg').toLowerCase();
-    const name = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`;
-    cb(null, name);
-  },
-});
-
-const upload = multer({
-  storage,
-  limits: { fileSize: 5 * 1024 * 1024 }, // 单张 5MB
-  fileFilter: (req, file, cb) => {
-    if (!/^image\//.test(file.mimetype)) return cb(new Error('只能上传图片'));
-    cb(null, true);
-  },
-});
+const { upload, removeFile } = require('../utils/uploader');
 
 const ok = (res, data) => res.json({ code: 0, data });
 const bad = (res, code, msg) => res.status(code).json({ code, msg });
 
-// 新增节点：字段 + 可选 1 张照片
+// 新增节点
 router.post('/', auth, role('farmer'), upload.single('photo'), async (req, res) => {
   const { productId, stage, happenedAt, location, operator, remark } = req.body || {};
   if (!productId || !stage || !happenedAt || !location) {
@@ -53,7 +30,7 @@ router.post('/', auth, role('farmer'), upload.single('photo'), async (req, res) 
   ok(res, { id: r.insertId, photo });
 });
 
-// 按产品查节点
+// 查询节点
 router.get('/', auth, async (req, res) => {
   const { productId } = req.query;
   if (!productId) return bad(res, 400, '缺少 productId');
@@ -64,7 +41,7 @@ router.get('/', auth, async (req, res) => {
   ok(res, rows);
 });
 
-// 删除节点（仅草稿/驳回状态）
+// 删除节点
 router.delete('/:id', auth, role('farmer'), async (req, res) => {
   const [rows] = await pool.query(
     `SELECT n.*, p.farmer_id, p.status FROM trace_nodes n
@@ -78,11 +55,7 @@ router.delete('/:id', auth, role('farmer'), async (req, res) => {
     return bad(res, 400, '产品已送审，不能删除节点');
   }
   await pool.query('DELETE FROM trace_nodes WHERE id = ?', [n.id]);
-  // 顺带删除本地图片
-  if (n.photo) {
-    const file = path.join(UPLOAD_DIR, path.basename(n.photo));
-    fs.promises.unlink(file).catch(() => {});
-  }
+  if (n.photo) removeFile(n.photo);
   ok(res, { id: n.id });
 });
 

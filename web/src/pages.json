@@ -1,13 +1,26 @@
 {
   "pages": [
     { "path": "pages/login/login", "style": { "navigationBarTitleText": "登录" } },
+    { "path": "pages/register/register", "style": { "navigationBarTitleText": "注册" } },
+    { "path": "pages/buyer/index", "style": { "navigationBarTitleText": "溯源优选", "enablePullDownRefresh": false } },
+    { "path": "pages/buyer/detail", "style": { "navigationBarTitleText": "商品详情" } },
+    { "path": "pages/buyer/cart", "style": { "navigationBarTitleText": "购物车" } },
+    { "path": "pages/buyer/checkout", "style": { "navigationBarTitleText": "确认订单" } },
+    { "path": "pages/buyer/orders", "style": { "navigationBarTitleText": "我的订单" } },
+    { "path": "pages/article/list", "style": { "navigationBarTitleText": "助农资讯" } },
+    { "path": "pages/article/detail", "style": { "navigationBarTitleText": "资讯详情" } },
     { "path": "pages/trace/index", "style": { "navigationBarTitleText": "溯源查询" } },
+    { "path": "pages/trace/result", "style": { "navigationBarTitleText": "溯源档案" } },
     { "path": "pages/farmer/list", "style": { "navigationBarTitleText": "我的产品" } },
     { "path": "pages/farmer/edit", "style": { "navigationBarTitleText": "产品与节点" } },
     { "path": "pages/farmer/qrcode", "style": { "navigationBarTitleText": "溯源二维码" } },
     { "path": "pages/auditor/list", "style": { "navigationBarTitleText": "待审产品" } },
     { "path": "pages/auditor/detail", "style": { "navigationBarTitleText": "审核" } },
-    { "path": "pages/trace/result", "style": { "navigationBarTitleText": "溯源档案" } }
+    { "path": "pages/admin/index", "style": { "navigationBarTitleText": "后台管理" } },
+    { "path": "pages/admin/users", "style": { "navigationBarTitleText": "用户管理" } },
+    { "path": "pages/admin/products", "style": { "navigationBarTitleText": "商品管理" } },
+    { "path": "pages/admin/orders", "style": { "navigationBarTitleText": "订单管理" } },
+    { "path": "pages/admin/articles", "style": { "navigationBarTitleText": "资讯管理" } }
   ],
   "globalStyle": {
     "navigationBarTextStyle": "black",

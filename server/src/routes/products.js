@@ -1,21 +1,20 @@
-// 农产品：建档、送审、审核通过发码、驳回、下架、二维码
+// 农产品：建档、实物图、送审、审核发码、驳回、下架、二维码
 const router = require('express').Router();
 const QRCode = require('qrcode');
 const pool = require('../db');
 const { auth, role } = require('../auth');
 const { makeTraceCode } = require('../utils/tracecode');
+const { upload, removeFile } = require('../utils/uploader');
 
 const ok = (res, data) => res.json({ code: 0, data });
 const bad = (res, code, msg) => res.status(code).json({ code, msg });
 
-// 生成当日唯一编码（并发下靠唯一索引兜底，冲突则重试）
 async function nextTraceCode(conn) {
   const now = new Date();
   const day = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
-  const [rows] = await conn.query(
-    "SELECT COUNT(*) AS c FROM products WHERE trace_code LIKE ?",
-    [`SC${day}%`]
-  );
+  const [rows] = await conn.query("SELECT COUNT(*) AS c FROM products WHERE trace_code LIKE ?", [
+    `SC${day}%`,
+  ]);
   let seq = Number(rows[0].c) + 1;
   for (let i = 0; i < 20; i++) {
     const code = makeTraceCode(now, seq + i);
@@ -25,7 +24,27 @@ async function nextTraceCode(conn) {
   throw new Error('编码生成失败，请重试');
 }
 
-// 列表：农户看自己，质检/管理员看全部
+// 商城商品列表（公开，只返回已上架）
+router.get('/public', async (req, res) => {
+  const { category, keyword } = req.query;
+  let sql = `SELECT id, name, category, origin, spec, price, cover, stock, trace_code,
+                    (SELECT COUNT(*) FROM trace_nodes n WHERE n.product_id = products.id) AS node_count
+             FROM products WHERE status = 'on_sale'`;
+  const args = [];
+  if (category) {
+    sql += ' AND category = ?';
+    args.push(category);
+  }
+  if (keyword) {
+    sql += ' AND name LIKE ?';
+    args.push(`%${keyword}%`);
+  }
+  sql += ' ORDER BY id DESC';
+  const [rows] = await pool.query(sql, args);
+  ok(res, rows);
+});
+
+// 农户：我的产品
 router.get('/', auth, async (req, res) => {
   const { status } = req.query;
   let sql = `SELECT p.*, u.real_name AS farmer_name
@@ -46,17 +65,25 @@ router.get('/', auth, async (req, res) => {
 
 // 建档
 router.post('/', auth, role('farmer'), async (req, res) => {
-  const { name, category, origin, spec, price } = req.body || {};
+  const { name, category, origin, spec, price, stock } = req.body || {};
   if (!name || !category || !origin) return bad(res, 400, '品名、品类、产地必填');
   const [r] = await pool.query(
-    `INSERT INTO products (farmer_id, name, category, origin, spec, price)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-    [req.user.id, name.trim(), category.trim(), origin.trim(), spec || null, Number(price) || 0]
+    `INSERT INTO products (farmer_id, name, category, origin, spec, price, stock)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [
+      req.user.id,
+      name.trim(),
+      category.trim(),
+      origin.trim(),
+      spec || null,
+      Number(price) || 0,
+      Number(stock) > 0 ? Number(stock) : 100,
+    ]
   );
   ok(res, { id: r.insertId });
 });
 
-// 详情
+// 详情：农户看自己的，买家/质检/管理员可看
 router.get('/:id', auth, async (req, res) => {
   const [rows] = await pool.query(
     `SELECT p.*, u.real_name AS farmer_name
@@ -68,32 +95,62 @@ router.get('/:id', auth, async (req, res) => {
   if (req.user.role === 'farmer' && p.farmer_id !== req.user.id) {
     return bad(res, 403, '只能查看自己的产品');
   }
+  if (req.user.role === 'buyer' && p.status !== 'on_sale') {
+    return bad(res, 403, '该商品未上架');
+  }
   const [nodes] = await pool.query(
     'SELECT * FROM trace_nodes WHERE product_id = ? ORDER BY happened_at ASC, id ASC',
     [p.id]
   );
   const [audits] = await pool.query(
-    'SELECT a.*, u.real_name AS auditor_name FROM audit_records a JOIN users u ON u.id = a.auditor_id WHERE a.product_id = ? ORDER BY a.id DESC',
+    `SELECT a.*, u.real_name AS auditor_name FROM audit_records a
+     JOIN users u ON u.id = a.auditor_id WHERE a.product_id = ? ORDER BY a.id DESC`,
     [p.id]
   );
   ok(res, { product: p, nodes, audits });
 });
 
-// 修改（仅草稿/被驳回）
+// 修改
 router.put('/:id', auth, role('farmer'), async (req, res) => {
-  const { name, category, origin, spec, price } = req.body || {};
+  const { name, category, origin, spec, price, stock } = req.body || {};
   const [rows] = await pool.query('SELECT * FROM products WHERE id = ?', [req.params.id]);
   const p = rows[0];
   if (!p) return bad(res, 404, '产品不存在');
   if (p.farmer_id !== req.user.id) return bad(res, 403, '只能修改自己的产品');
-  if (!['draft', 'rejected'].includes(p.status)) {
-    return bad(res, 400, '当前状态不允许修改');
-  }
+  if (!['draft', 'rejected'].includes(p.status)) return bad(res, 400, '当前状态不允许修改');
+
   await pool.query(
-    `UPDATE products SET name=?, category=?, origin=?, spec=?, price=? WHERE id=?`,
-    [name ?? p.name, category ?? p.category, origin ?? p.origin, spec ?? p.spec, price ?? p.price, p.id]
+    `UPDATE products SET name=?, category=?, origin=?, spec=?, price=?, stock=? WHERE id=?`,
+    [
+      name ?? p.name,
+      category ?? p.category,
+      origin ?? p.origin,
+      spec ?? p.spec,
+      price ?? p.price,
+      stock !== undefined && Number(stock) >= 0 ? Number(stock) : p.stock,
+      p.id,
+    ]
   );
   ok(res, { id: p.id });
+});
+
+// 上传实物图（封面）
+router.post('/:id/cover', auth, role('farmer'), upload.single('photo'), async (req, res) => {
+  if (!req.file) return bad(res, 400, '请选择图片');
+  const [rows] = await pool.query('SELECT * FROM products WHERE id = ?', [req.params.id]);
+  const p = rows[0];
+  if (!p) {
+    removeFile(`/uploads/${req.file.filename}`);
+    return bad(res, 404, '产品不存在');
+  }
+  if (p.farmer_id !== req.user.id) {
+    removeFile(`/uploads/${req.file.filename}`);
+    return bad(res, 403, '只能修改自己的产品');
+  }
+  const cover = `/uploads/${req.file.filename}`;
+  await pool.query('UPDATE products SET cover = ? WHERE id = ?', [cover, p.id]);
+  if (p.cover) removeFile(p.cover);
+  ok(res, { id: p.id, cover });
 });
 
 // 送审
@@ -131,7 +188,7 @@ router.post('/:id/submit', auth, role('farmer'), async (req, res) => {
   }
 });
 
-// 审核通过：生成固定 ID 并上架（一个事务内完成）
+// 审核通过
 router.post('/:id/approve', auth, role('auditor', 'admin'), async (req, res) => {
   const conn = await pool.getConnection();
   try {
@@ -147,10 +204,7 @@ router.post('/:id/approve', auth, role('auditor', 'admin'), async (req, res) => 
       return bad(res, 400, '只有待审状态的产品才能通过');
     }
     const code = await nextTraceCode(conn);
-    await conn.query(
-      "UPDATE products SET status='on_sale', trace_code=? WHERE id=?",
-      [code, p.id]
-    );
+    await conn.query("UPDATE products SET status='on_sale', trace_code=? WHERE id=?", [code, p.id]);
     await conn.query(
       "INSERT INTO audit_records (product_id, auditor_id, result, reason) VALUES (?, ?, 'approved', NULL)",
       [p.id, req.user.id]
@@ -170,7 +224,7 @@ router.post('/:id/approve', auth, role('auditor', 'admin'), async (req, res) => 
   }
 });
 
-// 驳回（必须写原因）
+// 驳回
 router.post('/:id/reject', auth, role('auditor', 'admin'), async (req, res) => {
   const reason = (req.body?.reason || '').trim();
   if (!reason) return bad(res, 400, '驳回必须填写原因');
@@ -217,7 +271,7 @@ router.post('/:id/off-shelf', auth, role('auditor', 'admin'), async (req, res) =
   ok(res, { id: p.id, status: 'off_shelf' });
 });
 
-// 二维码：内容就是固定 ID 本身（本地版，不依赖域名）
+// 二维码（内容 = 固定 ID）
 router.get('/:id/qrcode', auth, async (req, res) => {
   const [rows] = await pool.query('SELECT * FROM products WHERE id = ?', [req.params.id]);
   const p = rows[0];

@@ -26,11 +26,28 @@
         <text class="label">价格</text>
         <input class="input" v-model="form.price" type="digit" :disabled="locked" placeholder="0.00" />
       </view>
+      <view class="field">
+        <text class="label">库存</text>
+        <input class="input" v-model="form.stock" type="number" :disabled="locked" placeholder="100" />
+      </view>
 
       <button class="btn" v-if="!locked" @click="save" :loading="saving">
         {{ isNew ? '创建产品' : '保存修改' }}
       </button>
       <text class="muted status" v-if="!isNew">当前状态：{{ statusText(status) }}</text>
+    </view>
+
+    <!-- 实物图 -->
+    <view class="card" v-if="!isNew">
+      <view class="row">
+        <text class="section">实物图</text>
+        <text class="muted" v-if="!locked" @click="chooseCover">{{ cover ? '重新上传' : '上传图片' }}</text>
+      </view>
+      <text class="muted tip" v-if="!cover">上传后，商品列表与买家页面会展示这张实物图</text>
+      <image v-if="cover" class="cover-img" :src="fullUrl(cover)" mode="aspectFill" @click="preview(cover)" />
+      <button class="btn ghost" style="margin-top: 20rpx" v-if="!locked" @click="chooseCover">
+        {{ cover ? '更换实物图' : '选择图片上传' }}
+      </button>
     </view>
 
     <!-- 溯源节点 -->
@@ -97,6 +114,7 @@ import {
   submitProduct,
   deleteNode,
   uploadNode,
+  uploadCover,
   request,
   fullUrl,
 } from '@/api/index';
@@ -114,7 +132,8 @@ const saving = ref(false);
 const adding = ref(false);
 const submitting = ref(false);
 
-const form = reactive({ name: '', category: '', origin: '', spec: '', price: '' });
+const form = reactive({ name: '', category: '', origin: '', spec: '', price: '', stock: '' });
+const cover = ref('');
 const nodeForm = reactive({
   stageIdx: 0,
   date: '',
@@ -146,7 +165,9 @@ async function load() {
     origin: data.product.origin,
     spec: data.product.spec || '',
     price: String(data.product.price),
+    stock: String(data.product.stock ?? 100),
   });
+  cover.value = data.product.cover || '';
   status.value = data.product.status;
   nodes.value = data.nodes;
 }
@@ -161,7 +182,11 @@ async function save() {
   }
   saving.value = true;
   try {
-    const payload = { ...form, price: Number(form.price) || 0 };
+    const payload = {
+      ...form,
+      price: Number(form.price) || 0,
+      stock: Number(form.stock) >= 0 && form.stock !== '' ? Number(form.stock) : 100,
+    };
     if (isNew.value) {
       const res = await createProduct(payload);
       id.value = res.id;
@@ -182,6 +207,24 @@ function onStage(e) {
 }
 function onDate(e) {
   nodeForm.date = e.detail.value;
+}
+
+function chooseCover() {
+  if (!id.value) return uni.showToast({ title: '请先保存产品', icon: 'none' });
+  uni.chooseImage({
+    count: 1,
+    sizeType: ['compressed'],
+    success: async (res) => {
+      uni.showLoading({ title: '上传中' });
+      try {
+        const data = await uploadCover(id.value, res.tempFilePaths[0]);
+        cover.value = data.cover;
+        uni.showToast({ title: '已上传', icon: 'success' });
+      } finally {
+        uni.hideLoading();
+      }
+    },
+  });
 }
 
 function choosePhoto() {
@@ -274,6 +317,7 @@ function goQrcode() {
 .line { display: block; margin-top: 6rpx; }
 .del { font-size: 24rpx; color: #c0392b; }
 .thumb { width: 180rpx; height: 180rpx; border-radius: 10rpx; margin-top: 12rpx; }
+.cover-img { width: 300rpx; height: 300rpx; border-radius: 12rpx; margin-top: 16rpx; display: block; }
 .thumb.small { width: 120rpx; height: 120rpx; margin-top: 0; }
 .node-form { margin-top: 24rpx; padding-top: 20rpx; border-top: 2rpx dashed #d8e1ea; }
 .form-title { display: block; font-size: 28rpx; font-weight: bold; color: #2f7d5d; margin-bottom: 8rpx; }

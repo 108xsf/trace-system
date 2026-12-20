@@ -1,17 +1,26 @@
 import { request, uploadNode, fetchQrcode, BASE_URL } from './request';
 
-// 认证
+// ---------- 认证 ----------
 export const login = (username, password) =>
   request({ url: '/api/auth/login', method: 'POST', data: { username, password }, auth: false });
 
-// 产品
+export const register = (data) =>
+  request({ url: '/api/auth/register', method: 'POST', data, auth: false });
+
+// ---------- 商品 ----------
+export const getPublicProducts = (params = {}) => {
+  const q = [];
+  if (params.category) q.push(`category=${encodeURIComponent(params.category)}`);
+  if (params.keyword) q.push(`keyword=${encodeURIComponent(params.keyword)}`);
+  return request({ url: '/api/products/public' + (q.length ? '?' + q.join('&') : ''), auth: false });
+};
+
 export const getProducts = (status) =>
   request({ url: '/api/products' + (status ? `?status=${status}` : '') });
 
 export const getProduct = (id) => request({ url: `/api/products/${id}` });
 
-export const createProduct = (data) =>
-  request({ url: '/api/products', method: 'POST', data });
+export const createProduct = (data) => request({ url: '/api/products', method: 'POST', data });
 
 export const updateProduct = (id, data) =>
   request({ url: `/api/products/${id}`, method: 'PUT', data });
@@ -28,20 +37,76 @@ export const rejectProduct = (id, reason) =>
 export const offShelfProduct = (id) =>
   request({ url: `/api/products/${id}/off-shelf`, method: 'POST' });
 
-// 节点
-export const getNodes = (productId) => request({ url: `/api/nodes?productId=${productId}` });
+// 上传商品实物图
+export function uploadCover(productId, filePath) {
+  return new Promise((resolve, reject) => {
+    uni.uploadFile({
+      url: BASE_URL + `/api/products/${productId}/cover`,
+      filePath,
+      name: 'photo',
+      header: { Authorization: 'Bearer ' + uni.getStorageSync('token') },
+      success: (res) => {
+        let body = {};
+        try {
+          body = JSON.parse(res.data || '{}');
+        } catch (e) {}
+        if (body.code === 0) return resolve(body.data);
+        uni.showToast({ title: body.msg || '上传失败', icon: 'none' });
+        reject(body);
+      },
+      fail: reject,
+    });
+  });
+}
 
+// ---------- 节点 ----------
+export const getNodes = (productId) => request({ url: `/api/nodes?productId=${productId}` });
 export const deleteNode = (id) => request({ url: `/api/nodes/${id}`, method: 'DELETE' });
 
-export { request, uploadNode, fetchQrcode, BASE_URL };
+// ---------- 购物车 ----------
+export const getCart = () => request({ url: '/api/cart' });
+export const addCart = (productId, quantity = 1) =>
+  request({ url: '/api/cart', method: 'POST', data: { productId, quantity } });
+export const updateCart = (id, quantity) =>
+  request({ url: `/api/cart/${id}`, method: 'PUT', data: { quantity } });
+export const removeCart = (id) => request({ url: `/api/cart/${id}`, method: 'DELETE' });
 
-// 公开溯源
+// ---------- 订单 ----------
+export const createOrder = (data) => request({ url: '/api/orders', method: 'POST', data });
+export const getMyOrders = (status) =>
+  request({ url: '/api/orders' + (status ? `?status=${status}` : '') });
+export const getOrder = (id) => request({ url: `/api/orders/${id}` });
+export const payOrder = (id) => request({ url: `/api/orders/${id}/pay`, method: 'POST' });
+export const confirmOrder = (id) => request({ url: `/api/orders/${id}/confirm`, method: 'POST' });
+export const cancelOrder = (id) => request({ url: `/api/orders/${id}/cancel`, method: 'POST' });
+
+// ---------- 资讯 ----------
+export const getArticles = () => request({ url: '/api/articles', auth: false });
+export const getArticle = (id) => request({ url: `/api/articles/${id}`, auth: false });
+export const createArticle = (data) => request({ url: '/api/articles', method: 'POST', data });
+export const updateArticle = (id, data) =>
+  request({ url: `/api/articles/${id}`, method: 'PUT', data });
+export const deleteArticle = (id) => request({ url: `/api/articles/${id}`, method: 'DELETE' });
+
+// ---------- 后台 ----------
+export const adminStats = () => request({ url: '/api/admin/stats' });
+export const adminUsers = (role) =>
+  request({ url: '/api/admin/users' + (role ? `?role=${role}` : '') });
+export const createStaff = (data) => request({ url: '/api/admin/users', method: 'POST', data });
+export const setUserStatus = (id, status) =>
+  request({ url: `/api/admin/users/${id}/status`, method: 'PUT', data: { status } });
+export const adminProducts = (status) =>
+  request({ url: '/api/admin/products' + (status ? `?status=${status}` : '') });
+export const adminOrders = () => request({ url: '/api/orders/admin/all' });
+export const shipOrder = (id, data) =>
+  request({ url: `/api/orders/${id}/ship`, method: 'POST', data });
+
+// ---------- 其他 ----------
 export const traceByCode = (code) => request({ url: `/api/trace/${code}`, auth: false });
-
-// 消息
 export const getMessages = () => request({ url: '/api/messages' });
 export const getUnreadCount = () => request({ url: '/api/messages/unread-count' });
 export const readMessage = (id) => request({ url: `/api/messages/${id}/read`, method: 'PUT' });
 
-// 图片完整地址（本地存储返回 /uploads/xxx.jpg）
+export { request, uploadNode, fetchQrcode, BASE_URL };
+
 export const fullUrl = (p) => (p && p.startsWith('/') ? BASE_URL + p : p);

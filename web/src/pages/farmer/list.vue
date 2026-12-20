@@ -20,12 +20,18 @@
     </view>
 
     <view class="card item" v-for="p in list" :key="p.id" @click="open(p)">
-      <view class="row">
-        <text class="pname">{{ p.name }}</text>
-        <text :class="['tag', p.status]">{{ statusText(p.status) }}</text>
+      <view class="goods">
+        <image v-if="p.cover" class="cover small" :src="fullUrl(p.cover)" mode="aspectFill" />
+        <view v-else class="cover small noimg"><text class="noimg-text">未传实物图</text></view>
+        <view class="body">
+          <view class="row">
+            <text class="pname">{{ p.name }}</text>
+            <text :class="['tag', p.status]">{{ statusText(p.status) }}</text>
+          </view>
+          <text class="muted line">{{ p.category }} · {{ p.origin }}</text>
+          <text class="muted line" v-if="p.trace_code">溯源码：{{ p.trace_code }}</text>
+        </view>
       </view>
-      <text class="muted line">{{ p.category }} · {{ p.origin }}</text>
-      <text class="muted line" v-if="p.trace_code">溯源码：{{ p.trace_code }}</text>
       <view class="ops">
         <text class="op" @click.stop="open(p)">编辑 / 节点</text>
         <text class="op green" v-if="p.status === 'on_sale'" @click.stop="goQrcode(p)">二维码</text>
@@ -38,7 +44,7 @@
 <script setup>
 import { ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
-import { getProducts } from '@/api/index';
+import { getProducts, fullUrl } from '@/api/index';
 
 const list = ref([]);
 const loading = ref(false);
@@ -96,7 +102,10 @@ function logout() {
 .item { margin: 16rpx 24rpx; }
 .pname { font-size: 32rpx; font-weight: bold; color: #18263a; }
 .line { display: block; margin-top: 8rpx; }
-.ops { display: flex; gap: 28rpx; margin-top: 20rpx; padding-top: 18rpx; border-top: 1rpx solid #eef1f4; }
+.ops { display: flex; gap: 28rpx; margin-top: 18rpx; padding-top: 16rpx; border-top: 1rpx solid #eef1f4; }
+.body { flex: 1; min-width: 0; }
+.noimg { display: flex; align-items: center; justify-content: center; background: #f3f6f9; }
+.noimg-text { font-size: 18rpx; color: #a8b2bd; text-align: center; line-height: 1.3; }
 .op { font-size: 26rpx; color: #18263a; }
 .op.green { color: #2f7d5d; }
 </style>

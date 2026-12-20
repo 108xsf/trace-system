@@ -8,7 +8,8 @@
     "start": "node src/app.js",
     "dev": "node --watch src/app.js",
     "init-db": "node sql/init.js",
-    "seed": "node sql/seed.js"
+    "seed": "node sql/seed.js",
+    "migrate:v2": "node sql/v2.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",
